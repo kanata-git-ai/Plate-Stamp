@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ナンバープレート収集帳</title>
+  <style>
+    :root {
+      --plate-green: #005b38;
+      --plate-bg: #ffffff;
+      --stamp-red: #d93829;
+      --bg-gray: #f2f4f7;
+      --text-main: #1f2937;
+      --text-sub: #6b7280;
+      --border-color: #d1d5db;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      background-color: var(--bg-gray);
+      color: var(--text-main);
+      padding-bottom: 40px;
+    }
+
+    /* ヘッダー（上部固定） */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--plate-green);
+      color: #fff;
+      padding: 12px 16px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      letter-spacing: 0.05em;
+    }
+
+    .today-badge {
+      background: rgba(255, 255, 255, 0.2);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: bold;
+    }
+
+    .progress-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.85rem;
+    }
+
+    .progress-bar-bg {
+      flex: 1;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.25);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: #fbbf24;
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+
+    /* 検索・フィルターエリア */
+    .controls {
+      background: #fff;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .search-input {
+      width: 100%;
+      height: 44px;
+      padding: 0 12px;
+      font-size: 1rem;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      margin-bottom: 10px;
+    }
+
+    .region-tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 8px;
+      scrollbar-width: none;
+    }
+    .region-tabs::-webkit-scrollbar {
+      display: none;
+    }
+
+    .tab-btn {
+      flex: 0 0 auto;
+      height: 36px;
+      padding: 0 12px;
+      border: 1px solid var(--border-color);
+      background: #fff;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      color: var(--text-main);
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--plate-green);
+      color: #fff;
+      border-color: var(--plate-green);
+      font-weight: bold;
+    }
+
+    .status-filter {
+      display: flex;
+      gap: 6px;
+    }
+
+    .status-btn {
+      flex: 1;
+      height: 36px;
+      border: 1px solid var(--border-color);
+      background: #f9fafb;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .status-btn.active {
+      background: #e5e7eb;
+      font-weight: bold;
+      border-color: #9ca3af;
+    }
+
+    /* メイン一覧 */
+    main {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 12px 16px;
+    }
+
+    .pref-group {
+      margin-bottom: 20px;
+    }
+
+    .pref-title {
+      font-size: 0.95rem;
+      font-weight: bold;
+      color: var(--text-sub);
+      margin: 0 0 8px 4px;
+      border-left: 4px solid var(--plate-green);
+      padding-left: 8px;
+    }
+
+    .plate-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+      gap: 10px;
+    }
+
+    /* ナンバープレート風カード */
+    .plate-card {
+      position: relative;
+      min-height: 76px;
+      background: #e5e7eb;
+      border: 2px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 8px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.1s ease, background-color 0.2s;
+    }
+
+    .plate-card:active {
+      transform: scale(0.96);
+    }
+
+    .plate-card.collected {
+      background: var(--plate-bg);
+      border: 2px solid var(--plate-green);
+      box-shadow: 0 2px 5px rgba(0, 91, 56, 0.15);
+    }
+
+    /* プレート上部のボルト風装飾 */
+    .plate-card::before,
+    .plate-card::after {
+      content: "";
+      position: absolute;
+      top: 5px;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #9ca3af;
+    }
+    .plate-card::before { left: 14px; }
+    .plate-card::after { right: 14px; }
+
+    .plate-rarity {
+      font-size: 0.7rem;
+      color: #d97706;
+      line-height: 1;
+      margin-bottom: 2px;
+    }
+
+    .plate-name {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: #6b7280;
+      letter-spacing: 0.05em;
+    }
+
+    .plate-card.collected .plate-name {
+      color: var(--plate-green);
+    }
+
+    .plate-meta {
+      font-size: 0.7rem;
+      color: var(--text-sub);
+      margin-top: 3px;
+    }
+
+    /* 赤い「済」スタンプ */
+    .stamp-mark {
+      position: absolute;
+      right: 4px;
+      bottom: 4px;
+      width: 24px;
+      height: 24px;
+      border: 2px solid var(--stamp-red);
+      border-radius: 50%;
+      color: var(--stamp-red);
+      font-size: 0.75rem;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform: rotate(-15deg);
+      background: rgba(255, 255, 255, 0.85);
+      pointer-events: none;
+    }
+
+    @keyframes stampPop {
+      0% { transform: scale(2.4) rotate(-25deg); opacity: 0; }
+      70% { transform: scale(0.9) rotate(-12deg); opacity: 1; }
+      100% { transform: scale(1) rotate(-15deg); opacity: 1; }
+    }
+
+    .stamp-animate {
+      animation: stampPop 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* モーダル */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-overlay.open {
+      display: flex;
+    }
+
+    .modal-box {
+      background: #fff;
+      width: 100%;
+      max-width: 400px;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+    }
+
+    .modal-header {
+      text-align: center;
+      border: 2px solid var(--plate-green);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+
+    .modal-kana {
+      font-size: 0.85rem;
+      color: var(--text-sub);
+    }
+
+    .modal-title {
+      font-size: 2rem;
+      font-weight: 800;
+      color: var(--plate-green);
+      margin: 2px 0;
+    }
+
+    .modal-sub {
+      font-size: 0.85rem;
+      color: var(--text-main);
+    }
+
+    .modal-info-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #f9fafb;
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      font-size: 0.9rem;
+    }
+
+    .btn {
+      width: 100%;
+      height: 48px;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+      margin-bottom: 10px;
+    }
+
+    .btn-primary {
+      background: var(--plate-green);
+      color: #fff;
+    }
+
+    .btn-count {
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #f59e0b;
+      height: 40px;
+      padding: 0 12px;
+      width: auto;
+      margin: 0;
+      font-size: 0.9rem;
+    }
+
+    .btn-danger {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+
+    .btn-close {
+      background: #e5e7eb;
+      color: var(--text-main);
+      margin-bottom: 0;
+    }
+
+    textarea {
+      width: 100%;
+      height: 72px;
+      padding: 8px;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      margin-bottom: 12px;
+      resize: vertical;
+    }
+
+    /* フッターバックアップ */
+    footer {
+      max-width: 720px;
+      margin: 24px auto 0;
+      padding: 0 16px;
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn-small {
+      flex: 1;
+      height: 44px;
+      font-size: 0.85rem;
+      background: #fff;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .empty-msg {
+      text-align: center;
+      color: var(--text-sub);
+      padding: 32px 0;
+    }
+    /* 日本ブロック地図エリア */
+    .map-section {
+      max-width: 720px;
+      margin: 12px auto 0;
+      padding: 0 16px;
+    }
+
+    .map-card {
+      background: #fff;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    .map-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .map-title {
+      font-size: 0.9rem;
+      font-weight: bold;
+      color: var(--text-main);
+    }
+
+    .map-toggle-btn {
+      background: #f3f4f6;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+
+    .japan-grid {
+      display: grid;
+      grid-template-columns: repeat(14, 1fr);
+      gap: 3px;
+      margin-top: 6px;
+    }
+
+    .pref-cell {
+      aspect-ratio: 1 / 1;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(0.55rem, 1.9vw, 0.75rem);
+      font-weight: bold;
+      cursor: pointer;
+      user-select: none;
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      transition: transform 0.1s, box-shadow 0.15s;
+    }
+
+    .pref-cell:active {
+      transform: scale(0.92);
+    }
+
+    /* 収集率別の色 */
+    .pref-cell.rate-0 { background: #e5e7eb; color: #6b7280; }
+    .pref-cell.rate-low { background: #bbf7d0; color: #166534; }
+    .pref-cell.rate-mid { background: #22c55e; color: #ffffff; }
+    .pref-cell.rate-full {
+      background: #f59e0b;
+      color: #ffffff;
+      border: 1.5px solid #b45309;
+      box-shadow: 0 0 4px rgba(245, 158, 11, 0.5);
+    }
+
+    .pref-cell.selected {
+      outline: 2.5px solid #1d4ed8;
+      z-index: 2;
+    }
+
+    .map-legend {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 8px;
+      font-size: 0.7rem;
+      color: var(--text-sub);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .legend-box {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-top">
+      <h1>ナンバープレート収集帳</h1>
+      <div class="today-badge" id="todayBadge">今日: 0件</div>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-bar-bg">
+        <div class="progress-bar-fill" id="progressFill"></div>
+      </div>
+      <div id="progressText">0 / 0 (0%)</div>
+    </div>
+  </header>
+
+  <section class="controls">
+    <input type="text" id="searchInput" class="search-input" placeholder="地域名・ひらがな・都道府県で検索..." />
+    <div class="region-tabs" id="regionTabs"></div>
+    <div class="status-filter" id="statusFilter">
+      <button class="status-btn active" data-status="all">すべて</button>
+      <button class="status-btn" data-status="uncollected">未発見</button>
+      <button class="status-btn" data-status="collected">発見済み</button>
+    </div>
+  </section>
+  <!-- 日本ブロック地図 -->
+  <section class="map-section">
+    <div class="map-card">
+      <div class="map-header">
+        <div class="map-title">都道府県マップ（タップで絞り込み）</div>
+        <button class="map-toggle-btn" id="toggleMapBtn">地図を隠す</button>
+      </div>
+      <div id="mapBody">
+        <div class="japan-grid" id="japanGrid"></div>
+        <div class="map-legend">
+          <div class="legend-item"><span class="legend-box" style="background:#e5e7eb;"></span>0%</div>
+          <div class="legend-item"><span class="legend-box" style="background:#bbf7d0;"></span>一部発見</div>
+          <div class="legend-item"><span class="legend-box" style="background:#22c55e;"></span>半分以上</div>
+          <div class="legend-item"><span class="legend-box" style="background:#f59e0b;"></span>制覇!</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <main id="plateContainer"></main>
+
+  <footer>
+    <button class="btn-small" id="exportBtn">収集データをJSONコピー</button>
+    <button class="btn-small" id="importBtn">JSONから復元</button>
+  </footer>
+
+  <!-- 詳細モーダル -->
+  <div class="modal-overlay" id="modalOverlay">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div class="modal-kana" id="modalKana"></div>
+        <div class="modal-title" id="modalTitle"></div>
+        <div class="modal-sub" id="modalSub"></div>
+      </div>
+
+      <div id="modalCollectedArea" style="display: none;">
+        <div class="modal-info-row">
+          <div>
+            <div>初回発見: <strong id="modalDate"></strong></div>
+            <div>見かけた回数: <strong id="modalCount"></strong> 回</div>
+          </div>
+          <button class="btn btn-count" id="plusCountBtn">+1回見かけた</button>
+        </div>
+        <label style="font-size: 0.85rem; color: var(--text-sub);">発見メモ（車種・場所など）</label>
+        <textarea id="modalMemo" placeholder="例：中央道で赤い車を発見！"></textarea>
+        <button class="btn btn-danger" id="uncollectBtn">未発見に戻す</button>
+      </div>
+
+      <div id="modalUncollectedArea" style="display: none;">
+        <button class="btn btn-primary" id="collectBtn">発見済みにする（スタンプを押す）</button>
+      </div>
+
+      <button class="btn btn-close" id="closeModalBtn">閉じる</button>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. マスターデータ（後から全国データに差し替え可能）
+    // ==========================================
+    const MASTER_PLATES = [
+      // ==================== 北海道 ====================
+      { id: "sapporo", name: "札幌", kana: "さっぽろ", prefecture: "北海道", region: "北海道・東北", type: "standard", rarity: 2 },
+      { id: "hakodate", name: "函館", kana: "はこだて", prefecture: "北海道", region: "北海道・東北", type: "standard", rarity: 3 },
+      { id: "asahikawa", name: "旭川", kana: "あさひかわ", prefecture: "北海道", region: "北海道・東北", type: "standard", rarity: 3 },
+      { id: "muroran", name: "室蘭", kana: "むろらん", prefecture: "北海道", region: "北海道・東北", type: "standard", rarity: 3 },
+      { id: "tomakomai", name: "苫小牧", kana: "とまこまい", prefecture: "北海道", region: "北海道・東北", type: "local", rarity: 3 },
+      { id: "kushiro", name: "釧路", kana: "くしろ", prefecture: "北海道", region: "北海道・東北", type: "standard", rarity: 3 },
+      { id: "shiretoko", name: "知床", kana: "しれとこ", prefecture: "北海道", region: "北海道・東北", type: "local", rarity: 3 },
+      { id: "obihiro", name: "帯広", kana: "おびひろ", prefecture: "北海道", region: "北海道・東北", type: "standard", rarity: 3 },
+      { id: "kitami", name: "北見", kana: "きたみ", prefecture: "北海道", region: "北海道・東北", type: "standard", rarity: 3 },
+      { id: "tokachi", name: "十勝", kana: "とかち", prefecture: "北海道", region: "北海道・東北", type: "local", rarity: 3 },
+
+      // ==================== 東北 ====================
+      { id: "aomori", name: "青森", kana: "あおもり", prefecture: "青森県", region: "北海道・東北", type: "standard", rarity: 2 },
+      { id: "hachinohe", name: "八戸", kana: "はちのへ", prefecture: "青森県", region: "北海道・東北", type: "standard", rarity: 2 },
+      { id: "hirosaki", name: "弘前", kana: "ひろさき", prefecture: "青森県", region: "北海道・東北", type: "local", rarity: 3 },
+      { id: "iwate", name: "岩手", kana: "いわて", prefecture: "岩手県", region: "北海道・東北", type: "standard", rarity: 2 },
+      { id: "morioka", name: "盛岡", kana: "もりおか", prefecture: "岩手県", region: "北海道・東北", type: "local", rarity: 2 },
+      { id: "hiraizumi", name: "平泉", kana: "ひらいずみ", prefecture: "岩手県", region: "北海道・東北", type: "local", rarity: 3 },
+      { id: "miyagi", name: "宮城", kana: "みやぎ", prefecture: "宮城県", region: "北海道・東北", type: "standard", rarity: 2 },
+      { id: "sendai", name: "仙台", kana: "せんだい", prefecture: "宮城県", region: "北海道・東北", type: "local", rarity: 2 },
+      { id: "akita", name: "秋田", kana: "あきた", prefecture: "秋田県", region: "北海道・東北", type: "standard", rarity: 2 },
+      { id: "yamagata", name: "山形", kana: "やまがた", prefecture: "山形県", region: "北海道・東北", type: "standard", rarity: 2 },
+      { id: "shonai", name: "庄内", kana: "しょうない", prefecture: "山形県", region: "北海道・東北", type: "standard", rarity: 3 },
+      { id: "fukushima", name: "福島", kana: "ふくしま", prefecture: "福島県", region: "北海道・東北", type: "standard", rarity: 2 },
+      { id: "iwaki", name: "いわき", kana: "いわき", prefecture: "福島県", region: "北海道・東北", type: "standard", rarity: 2 },
+      { id: "aizu", name: "会津", kana: "あいづ", prefecture: "福島県", region: "北海道・東北", type: "local", rarity: 2 },
+      { id: "koriyama", name: "郡山", kana: "こおりやま", prefecture: "福島県", region: "北海道・東北", type: "local", rarity: 2 },
+      { id: "shirakawa", name: "白河", kana: "しらかわ", prefecture: "福島県", region: "北海道・東北", type: "local", rarity: 3 },
+
+      // ==================== 関東 ====================
+      { id: "mito", name: "水戸", kana: "みと", prefecture: "茨城県", region: "関東", type: "standard", rarity: 1 },
+      { id: "tsuchiura", name: "土浦", kana: "つちうら", prefecture: "茨城県", region: "関東", type: "standard", rarity: 1 },
+      { id: "tsukuba", name: "つくば", kana: "つくば", prefecture: "茨城県", region: "関東", type: "local", rarity: 1 },
+      { id: "utsunomiya", name: "宇都宮", kana: "うつのみや", prefecture: "栃木県", region: "関東", type: "standard", rarity: 1 },
+      { id: "tochigi", name: "とちぎ", kana: "とちぎ", prefecture: "栃木県", region: "関東", type: "standard", rarity: 1 },
+      { id: "nasu", name: "那須", kana: "なす", prefecture: "栃木県", region: "関東", type: "local", rarity: 2 },
+      { id: "nikko", name: "日光", kana: "にっこう", prefecture: "栃木県", region: "関東", type: "local", rarity: 3 },
+      { id: "gunma", name: "群馬", kana: "ぐんま", prefecture: "群馬県", region: "関東", type: "standard", rarity: 1 },
+      { id: "takasaki", name: "高崎", kana: "たかさき", prefecture: "群馬県", region: "関東", type: "local", rarity: 2 },
+      { id: "maebashi", name: "前橋", kana: "まえばし", prefecture: "群馬県", region: "関東", type: "local", rarity: 2 },
+      { id: "omiya", name: "大宮", kana: "おおみや", prefecture: "埼玉県", region: "関東", type: "standard", rarity: 1 },
+      { id: "tokorozawa", name: "所沢", kana: "ところざわ", prefecture: "埼玉県", region: "関東", type: "standard", rarity: 1 },
+      { id: "kumagaya", name: "熊谷", kana: "くまがや", prefecture: "埼玉県", region: "関東", type: "standard", rarity: 1 },
+      { id: "kasukabe", name: "春日部", kana: "かすかべ", prefecture: "埼玉県", region: "関東", type: "standard", rarity: 1 },
+      { id: "kawagoe", name: "川越", kana: "かわごえ", prefecture: "埼玉県", region: "関東", type: "local", rarity: 1 },
+      { id: "kawaguchi", name: "川口", kana: "かわぐち", prefecture: "埼玉県", region: "関東", type: "local", rarity: 1 },
+      { id: "koshigaya", name: "越谷", kana: "こしがや", prefecture: "埼玉県", region: "関東", type: "local", rarity: 1 },
+      { id: "chiba", name: "千葉", kana: "ちば", prefecture: "千葉県", region: "関東", type: "standard", rarity: 1 },
+      { id: "narashino", name: "習志野", kana: "ならしの", prefecture: "千葉県", region: "関東", type: "standard", rarity: 1 },
+      { id: "sodegaura", name: "袖ヶ浦", kana: "そでがうら", prefecture: "千葉県", region: "関東", type: "standard", rarity: 1 },
+      { id: "noda", name: "野田", kana: "のだ", prefecture: "千葉県", region: "関東", type: "standard", rarity: 1 },
+      { id: "kashiwa", name: "柏", kana: "かしわ", prefecture: "千葉県", region: "関東", type: "local", rarity: 1 },
+      { id: "narita", name: "成田", kana: "なりた", prefecture: "千葉県", region: "関東", type: "local", rarity: 2 },
+      { id: "funabashi", name: "船橋", kana: "ふなばし", prefecture: "千葉県", region: "関東", type: "local", rarity: 1 },
+      { id: "ichikawa", name: "市川", kana: "いちかわ", prefecture: "千葉県", region: "関東", type: "local", rarity: 1 },
+      { id: "matsudo", name: "松戸", kana: "まつど", prefecture: "千葉県", region: "関東", type: "local", rarity: 1 },
+      { id: "ichihara", name: "市原", kana: "いちはら", prefecture: "千葉県", region: "関東", type: "local", rarity: 2 },
+      { id: "shinagawa", name: "品川", kana: "しながわ", prefecture: "東京都", region: "関東", type: "standard", rarity: 1 },
+      { id: "adachi", name: "足立", kana: "あだち", prefecture: "東京都", region: "関東", type: "standard", rarity: 1 },
+      { id: "nerima", name: "練馬", kana: "ねりま", prefecture: "東京都", region: "関東", type: "standard", rarity: 1 },
+      { id: "tama", name: "多摩", kana: "たま", prefecture: "東京都", region: "関東", type: "standard", rarity: 1 },
+      { id: "hachioji", name: "八王子", kana: "はちおうじ", prefecture: "東京都", region: "関東", type: "standard", rarity: 1 },
+      { id: "setagaya", name: "世田谷", kana: "せたがや", prefecture: "東京都", region: "関東", type: "local", rarity: 1 },
+      { id: "suginami", name: "杉並", kana: "すぎなみ", prefecture: "東京都", region: "関東", type: "local", rarity: 1 },
+      { id: "itabashi", name: "板橋", kana: "いたばし", prefecture: "東京都", region: "関東", type: "local", rarity: 1 },
+      { id: "koto", name: "江東", kana: "こうとう", prefecture: "東京都", region: "関東", type: "local", rarity: 1 },
+      { id: "katsushika", name: "葛飾", kana: "かつしか", prefecture: "東京都", region: "関東", type: "local", rarity: 1 },
+      { id: "edogawa", name: "江戸川", kana: "えどがわ", prefecture: "東京都", region: "関東", type: "local", rarity: 2 },
+      { id: "yokohama", name: "横浜", kana: "よこはま", prefecture: "神奈川県", region: "関東", type: "standard", rarity: 1 },
+      { id: "kawasaki", name: "川崎", kana: "かわさき", prefecture: "神奈川県", region: "関東", type: "standard", rarity: 1 },
+      { id: "sagami", name: "相模", kana: "さがみ", prefecture: "神奈川県", region: "関東", type: "standard", rarity: 1 },
+      { id: "shonan", name: "湘南", kana: "しょうなん", prefecture: "神奈川県", region: "関東", type: "standard", rarity: 1 },
+
+      // ==================== 中部 ====================
+      { id: "niigata", name: "新潟", kana: "にいがた", prefecture: "新潟県", region: "中部", type: "standard", rarity: 2 },
+      { id: "nagaoka", name: "長岡", kana: "ながおか", prefecture: "新潟県", region: "中部", type: "standard", rarity: 2 },
+      { id: "joetsu", name: "上越", kana: "じょうえつ", prefecture: "新潟県", region: "中部", type: "local", rarity: 3 },
+      { id: "toyama", name: "富山", kana: "とやま", prefecture: "富山県", region: "中部", type: "standard", rarity: 2 },
+      { id: "ishikawa", name: "石川", kana: "いしかわ", prefecture: "石川県", region: "中部", type: "standard", rarity: 2 },
+      { id: "kanazawa", name: "金沢", kana: "かなざわ", prefecture: "石川県", region: "中部", type: "local", rarity: 2 },
+      { id: "fukui", name: "福井", kana: "ふくい", prefecture: "福井県", region: "中部", type: "standard", rarity: 2 },
+      { id: "yamanashi", name: "山梨", kana: "やまなし", prefecture: "山梨県", region: "中部", type: "standard", rarity: 1 },
+      { id: "fujisan", name: "富士山", kana: "ふじさん", prefecture: "静岡・山梨", region: "中部", type: "local", rarity: 2 },
+      { id: "shizuoka", name: "静岡", kana: "しずおか", prefecture: "静岡県", region: "中部", type: "standard", rarity: 1 },
+      { id: "hamamatsu", name: "浜松", kana: "はままつ", prefecture: "静岡県", region: "中部", type: "standard", rarity: 2 },
+      { id: "numazu", name: "沼津", kana: "ぬまづ", prefecture: "静岡県", region: "中部", type: "standard", rarity: 1 },
+      { id: "izu", name: "伊豆", kana: "いず", prefecture: "静岡県", region: "中部", type: "local", rarity: 2 },
+      { id: "nagano", name: "長野", kana: "ながの", prefecture: "長野県", region: "中部", type: "standard", rarity: 2 },
+      { id: "matsumoto", name: "松本", kana: "まつもと", prefecture: "長野県", region: "中部", type: "standard", rarity: 2 },
+      { id: "suwa", name: "諏訪", kana: "すわ", prefecture: "長野県", region: "中部", type: "local", rarity: 2 },
+      { id: "minamishinshu", name: "南信州", kana: "みなみしんしゅう", prefecture: "長野県", region: "中部", type: "local", rarity: 3 },
+      { id: "azumino", name: "安曇野", kana: "あづみの", prefecture: "長野県", region: "中部", type: "local", rarity: 3 },
+      { id: "gifu", name: "岐阜", kana: "ぎふ", prefecture: "岐阜県", region: "中部", type: "standard", rarity: 2 },
+      { id: "hida", name: "飛騨", kana: "ひだ", prefecture: "岐阜県", region: "中部", type: "standard", rarity: 2 },
+      { id: "nagoya", name: "名古屋", kana: "なごや", prefecture: "愛知県", region: "中部", type: "standard", rarity: 2 },
+      { id: "owarikomaki", name: "尾張小牧", kana: "おわりこまき", prefecture: "愛知県", region: "中部", type: "standard", rarity: 2 },
+      { id: "ichinomiya", name: "一宮", kana: "いちのみや", prefecture: "愛知県", region: "中部", type: "local", rarity: 2 },
+      { id: "kasugai", name: "春日井", kana: "かすがい", prefecture: "愛知県", region: "中部", type: "local", rarity: 2 },
+      { id: "mikawa", name: "三河", kana: "みかわ", prefecture: "愛知県", region: "中部", type: "standard", rarity: 2 },
+      { id: "okazaki", name: "岡崎", kana: "おかざき", prefecture: "愛知県", region: "中部", type: "local", rarity: 2 },
+      { id: "toyota", name: "豊田", kana: "とよた", prefecture: "愛知県", region: "中部", type: "local", rarity: 2 },
+      { id: "toyohashi", name: "豊橋", kana: "とよはし", prefecture: "愛知県", region: "中部", type: "standard", rarity: 2 },
+
+      // ==================== 近畿 ====================
+      { id: "mie", name: "三重", kana: "みえ", prefecture: "三重県", region: "近畿", type: "standard", rarity: 2 },
+      { id: "suzuka", name: "鈴鹿", kana: "すずか", prefecture: "三重県", region: "近畿", type: "local", rarity: 2 },
+      { id: "yokkaichi", name: "四日市", kana: "よっかいち", prefecture: "三重県", region: "近畿", type: "local", rarity: 2 },
+      { id: "iseshima", name: "伊勢志摩", kana: "いせしま", prefecture: "三重県", region: "近畿", type: "local", rarity: 3 },
+      { id: "shiga", name: "滋賀", kana: "しが", prefecture: "滋賀県", region: "近畿", type: "standard", rarity: 2 },
+      { id: "hikone", name: "彦根", kana: "ひこね", prefecture: "滋賀県", region: "近畿", type: "local", rarity: 3 },
+      { id: "kyoto", name: "京都", kana: "きょうと", prefecture: "京都府", region: "近畿", type: "standard", rarity: 2 },
+      { id: "osaka", name: "大阪", kana: "おおさか", prefecture: "大阪府", region: "近畿", type: "standard", rarity: 2 },
+      { id: "naniwa", name: "なにわ", kana: "なにわ", prefecture: "大阪府", region: "近畿", type: "standard", rarity: 2 },
+      { id: "izumi", name: "和泉", kana: "いずみ", prefecture: "大阪府", region: "近畿", type: "standard", rarity: 2 },
+      { id: "sakai", name: "堺", kana: "さかい", prefecture: "大阪府", region: "近畿", type: "local", rarity: 2 },
+      { id: "kobe", name: "神戸", kana: "こうべ", prefecture: "兵庫県", region: "近畿", type: "standard", rarity: 2 },
+      { id: "himeji", name: "姫路", kana: "ひめじ", prefecture: "兵庫県", region: "近畿", type: "standard", rarity: 2 },
+      { id: "nara", name: "奈良", kana: "なら", prefecture: "奈良県", region: "近畿", type: "standard", rarity: 2 },
+      { id: "asuka", name: "飛鳥", kana: "あすか", prefecture: "奈良県", region: "近畿", type: "local", rarity: 3 },
+      { id: "wakayama", name: "和歌山", kana: "わかやま", prefecture: "和歌山県", region: "近畿", type: "standard", rarity: 2 },
+
+      // ==================== 中国・四国 ====================
+      { id: "tottori", name: "鳥取", kana: "とっとり", prefecture: "鳥取県", region: "中国・四国", type: "standard", rarity: 3 },
+      { id: "shimane", name: "島根", kana: "しまね", prefecture: "島根県", region: "中国・四国", type: "standard", rarity: 3 },
+      { id: "izumo", name: "出雲", kana: "いずも", prefecture: "島根県", region: "中国・四国", type: "local", rarity: 3 },
+      { id: "okayama", name: "岡山", kana: "おかやま", prefecture: "岡山県", region: "中国・四国", type: "standard", rarity: 2 },
+      { id: "kurashiki", name: "倉敷", kana: "くらしき", prefecture: "岡山県", region: "中国・四国", type: "local", rarity: 2 },
+      { id: "hiroshima", name: "広島", kana: "ひろしま", prefecture: "広島県", region: "中国・四国", type: "standard", rarity: 2 },
+      { id: "fukuyama", name: "福山", kana: "ふくやま", prefecture: "広島県", region: "中国・四国", type: "standard", rarity: 2 },
+      { id: "yamaguchi", name: "山口", kana: "やまぐち", prefecture: "山口県", region: "中国・四国", type: "standard", rarity: 2 },
+      { id: "shimonoseki", name: "下関", kana: "しものせき", prefecture: "山口県", region: "中国・四国", type: "local", rarity: 3 },
+      { id: "tokushima", name: "徳島", kana: "とくしま", prefecture: "徳島県", region: "中国・四国", type: "standard", rarity: 3 },
+      { id: "kagawa", name: "香川", kana: "かがわ", prefecture: "香川県", region: "中国・四国", type: "standard", rarity: 2 },
+      { id: "takamatsu", name: "高松", kana: "たかまつ", prefecture: "香川県", region: "中国・四国", type: "local", rarity: 3 },
+      { id: "ehime", name: "愛媛", kana: "えひめ", prefecture: "愛媛県", region: "中国・四国", type: "standard", rarity: 2 },
+      { id: "kochi", name: "高知", kana: "こうち", prefecture: "高知県", region: "中国・四国", type: "standard", rarity: 3 },
+
+      // ==================== 九州・沖縄 ====================
+      { id: "fukuoka", name: "福岡", kana: "ふくおか", prefecture: "福岡県", region: "九州・沖縄", type: "standard", rarity: 2 },
+      { id: "kitakyushu", name: "北九州", kana: "きたきゅうしゅう", prefecture: "福岡県", region: "九州・沖縄", type: "standard", rarity: 2 },
+      { id: "kurume", name: "久留米", kana: "くるめ", prefecture: "福岡県", region: "九州・沖縄", type: "standard", rarity: 2 },
+      { id: "chikuho", name: "筑豊", kana: "ちくほう", prefecture: "福岡県", region: "九州・沖縄", type: "standard", rarity: 3 },
+      { id: "saga", name: "佐賀", kana: "さが", prefecture: "佐賀県", region: "九州・沖縄", type: "standard", rarity: 3 },
+      { id: "nagasaki", name: "長崎", kana: "ながさき", prefecture: "長崎県", region: "九州・沖縄", type: "standard", rarity: 3 },
+      { id: "sasebo", name: "佐世保", kana: "させぼ", prefecture: "長崎県", region: "九州・沖縄", type: "standard", rarity: 3 },
+      { id: "kumamoto", name: "熊本", kana: "くまもと", prefecture: "熊本県", region: "九州・沖縄", type: "standard", rarity: 2 },
+      { id: "oita", name: "大分", kana: "おおいた", prefecture: "大分県", region: "九州・沖縄", type: "standard", rarity: 3 },
+      { id: "miyazaki", name: "宮崎", kana: "みやざき", prefecture: "宮崎県", region: "九州・沖縄", type: "standard", rarity: 3 },
+      { id: "kagoshima", name: "鹿児島", kana: "かごしま", prefecture: "鹿児島県", region: "九州・沖縄", type: "standard", rarity: 3 },
+      { id: "amami", name: "奄美", kana: "あまみ", prefecture: "鹿児島県", region: "九州・沖縄", type: "local", rarity: 3 },
+      { id: "okinawa", name: "沖縄", kana: "おきなわ", prefecture: "沖縄県", region: "九州・沖縄", type: "standard", rarity: 3 }
+    ];
+
+    const REGIONS = ["すべて", "北海道・東北", "関東", "中部", "近畿", "中国・四国", "九州・沖縄"];
+    const STORAGE_KEY = "plate_stamp_user_data_v1";
+
+    // ==========================================
+    // 2. 状態管理
+    // ==========================================
+    let userData = loadUserData();
+    let currentRegion = "すべて";
+    let currentStatus = "all";
+    let searchQuery = "";
+    let selectedPrefecture = null;
+    let activePlateId = null;
+    let justStampedId = null;
+
+    function loadUserData() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+      } catch {
+        return {};
+      }
+    }
+
+    function saveUserData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(userData));
+    }
+
+    function getTodayStr() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+    
+    // 47都道府県ブロック配置データ（col: 横1〜14, row: 縦1〜13）
+    const PREF_MAP_LAYOUT = [
+      { name: "北海道", short: "北海", col: 13, row: 1 },
+      { name: "青森県", short: "青森", col: 13, row: 3 },
+      { name: "岩手県", short: "岩手", col: 13, row: 4 },
+      { name: "秋田県", short: "秋田", col: 12, row: 4 },
+      { name: "宮城県", short: "宮城", col: 13, row: 5 },
+      { name: "山形県", short: "山形", col: 12, row: 5 },
+      { name: "福島県", short: "福島", col: 13, row: 6 },
+      { name: "茨城県", short: "茨城", col: 13, row: 7 },
+      { name: "栃木県", short: "栃木", col: 12, row: 7 },
+      { name: "群馬県", short: "群馬", col: 11, row: 7 },
+      { name: "埼玉県", short: "埼玉", col: 12, row: 8 },
+      { name: "千葉県", short: "千葉", col: 13, row: 8 },
+      { name: "東京都", short: "東京", col: 12, row: 9 },
+      { name: "神奈川県", short: "神奈", col: 12, row: 10 },
+      { name: "新潟県", short: "新潟", col: 11, row: 6 },
+      { name: "富山県", short: "富山", col: 10, row: 6 },
+      { name: "石川県", short: "石川", col: 9, row: 6 },
+      { name: "福井県", short: "福井", col: 9, row: 7 },
+      { name: "山梨県", short: "山梨", col: 11, row: 8 },
+      { name: "長野県", short: "長野", col: 10, row: 7 },
+      { name: "岐阜県", short: "岐阜", col: 9, row: 8 },
+      { name: "静岡県", short: "静岡", col: 11, row: 9 },
+      { name: "愛知県", short: "愛知", col: 10, row: 9 },
+      { name: "三重県", short: "三重", col: 9, row: 9 },
+      { name: "滋賀県", short: "滋賀", col: 8, row: 8 },
+      { name: "京都府", short: "京都", col: 7, row: 8 },
+      { name: "大阪府", short: "大阪", col: 7, row: 9 },
+      { name: "兵庫県", short: "兵庫", col: 6, row: 8 },
+      { name: "奈良県", short: "奈良", col: 8, row: 9 },
+      { name: "和歌山県", short: "和歌", col: 7, row: 10 },
+      { name: "鳥取県", short: "鳥取", col: 5, row: 8 },
+      { name: "島根県", short: "島根", col: 4, row: 8 },
+      { name: "岡山県", short: "岡山", col: 5, row: 9 },
+      { name: "広島県", short: "広島", col: 4, row: 9 },
+      { name: "山口県", short: "山口", col: 3, row: 9 },
+      { name: "徳島県", short: "徳島", col: 6, row: 11 },
+      { name: "香川県", short: "香川", col: 6, row: 10 },
+      { name: "愛媛県", short: "愛媛", col: 5, row: 10 },
+      { name: "高知県", short: "高知", col: 5, row: 11 },
+      { name: "福岡県", short: "福岡", col: 2, row: 10 },
+      { name: "佐賀県", short: "佐賀", col: 1, row: 10 },
+      { name: "長崎県", short: "長崎", col: 1, row: 11 },
+      { name: "熊本県", short: "熊本", col: 2, row: 11 },
+      { name: "大分県", short: "大分", col: 3, row: 10 },
+      { name: "宮崎県", short: "宮崎", col: 3, row: 11 },
+      { name: "鹿児島県", short: "鹿児", col: 2, row: 12 },
+      { name: "沖縄県", short: "沖縄", col: 1, row: 13 }
+    ];
+
+    function renderJapanMap() {
+      const grid = document.getElementById("japanGrid");
+      if (!grid) return;
+      grid.innerHTML = "";
+
+      PREF_MAP_LAYOUT.forEach(pref => {
+        const platesInPref = MASTER_PLATES.filter(p => p.prefecture === pref.name);
+        const total = platesInPref.length;
+        const collected = platesInPref.filter(p => userData[p.id]?.collected).length;
+        const ratio = total > 0 ? collected / total : 0;
+
+        let rateClass = "rate-0";
+        if (ratio === 1 && total > 0) rateClass = "rate-full";
+        else if (ratio >= 0.5) rateClass = "rate-mid";
+        else if (ratio > 0) rateClass = "rate-low";
+
+        const cell = document.createElement("div");
+        cell.className = `pref-cell ${rateClass}` + (selectedPrefecture === pref.name ? " selected" : "");
+        cell.style.gridColumn = pref.col;
+        cell.style.gridRow = pref.row;
+        cell.textContent = pref.short;
+        cell.title = `${pref.name}: ${collected}/${total}`;
+
+        cell.onclick = () => {
+          if (selectedPrefecture === pref.name) {
+            selectedPrefecture = null; // 同じ都道府県を再タップで解除
+          } else {
+            selectedPrefecture = pref.name;
+            currentRegion = "すべて";
+            renderTabs();
+          }
+          renderPlates();
+        };
+
+        grid.appendChild(cell);
+      });
+    }
+
+    document.getElementById("toggleMapBtn").onclick = () => {
+      const body = document.getElementById("mapBody");
+      const btn = document.getElementById("toggleMapBtn");
+      const isHidden = body.style.display === "none";
+      body.style.display = isHidden ? "block" : "none";
+      btn.textContent = isHidden ? "地図を隠す" : "地図を表示";
+    };
+
+    // ==========================================
+    // 3. 描画処理
+    // ==========================================
+    function renderTabs() {
+      const container = document.getElementById("regionTabs");
+      container.innerHTML = "";
+      REGIONS.forEach(region => {
+        const btn = document.createElement("button");
+        btn.className = "tab-btn" + (currentRegion === region ? " active" : "");
+        btn.textContent = region;
+        btn.onclick = () => {
+          currentRegion = region;
+          renderTabs();
+          renderPlates();
+        };
+        container.appendChild(btn);
+      });
+    }
+
+    function updateHeader() {
+      const total = MASTER_PLATES.length;
+      const collectedIds = Object.keys(userData).filter(id => userData[id]?.collected);
+      const count = collectedIds.length;
+      const percent = total > 0 ? Math.round((count / total) * 100) : 0;
+
+      document.getElementById("progressFill").style.width = `${percent}%`;
+      document.getElementById("progressText").textContent = `${count} / ${total} (${percent}%)`;
+
+      const today = getTodayStr();
+      const todayCount = collectedIds.filter(id => userData[id].firstFoundDate === today).length;
+      document.getElementById("todayBadge").textContent = `今日: ${todayCount}件`;
+    }
+
+    function renderPlates() {
+      updateHeader();
+      renderJapanMap(); // ← この1行を追加
+      const container = document.getElementById("plateContainer");
+      container.innerHTML = "";
+
+      const q = searchQuery.trim().toLowerCase();
+      const filtered = MASTER_PLATES.filter(p => {
+        if (selectedPrefecture && p.prefecture !== selectedPrefecture) return false; // ← この1行を追加
+        if (!selectedPrefecture && currentRegion !== "すべて" && p.region !== currentRegion) return false;
+        const isCollected = !!userData[p.id]?.collected;
+        if (currentStatus === "collected" && !isCollected) return false;
+        if (currentStatus === "uncollected" && isCollected) return false;
+        if (q) {
+          const hit = p.name.toLowerCase().includes(q) ||
+                      p.kana.toLowerCase().includes(q) ||
+                      p.prefecture.toLowerCase().includes(q);
+          if (!hit) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="empty-msg">該当するナンバーが見つかりません</div>`;
+        return;
+      }
+
+      // 都道府県ごとにグループ化
+      const groups = {};
+      filtered.forEach(p => {
+        if (!groups[p.prefecture]) groups[p.prefecture] = [];
+        groups[p.prefecture].push(p);
+      });
+
+      Object.keys(groups).forEach(pref => {
+        const section = document.createElement("div");
+        section.className = "pref-group";
+
+        const title = document.createElement("div");
+        title.className = "pref-title";
+        title.textContent = pref;
+        section.appendChild(title);
+
+        const grid = document.createElement("div");
+        grid.className = "plate-grid";
+
+        groups[pref].forEach(p => {
+          const record = userData[p.id];
+          const isCollected = !!record?.collected;
+
+          const card = document.createElement("div");
+          card.className = "plate-card" + (isCollected ? " collected" : "");
+
+          const stars = "★".repeat(p.rarity);
+          const metaText = isCollected
+            ? `${record.firstFoundDate.slice(5)} / ×${record.count}`
+            : p.kana;
+
+          card.innerHTML = `
+            <div class="plate-rarity">${stars}</div>
+            <div class="plate-name">${p.name}</div>
+            <div class="plate-meta">${metaText}</div>
+            ${isCollected ? `<div class="stamp-mark ${justStampedId === p.id ? "stamp-animate" : ""}">済</div>` : ""}
+          `;
+
+          card.onclick = () => {
+            if (!isCollected) {
+              // 未発見はワンタップで即スタンプ
+              userData[p.id] = {
+                collected: true,
+                firstFoundDate: getTodayStr(),
+                count: 1,
+                memo: ""
+              };
+              justStampedId = p.id;
+              saveUserData();
+              renderPlates();
+              setTimeout(() => { justStampedId = null; }, 400);
+            } else {
+              // 発見済みは詳細モーダルを開く
+              openModal(p.id);
+            }
+          };
+
+          grid.appendChild(card);
+        });
+
+        section.appendChild(grid);
+        container.appendChild(section);
+      });
+    }
+
+    // ==========================================
+    // 4. モーダル操作
+    // ==========================================
+    function openModal(plateId) {
+      activePlateId = plateId;
+      const plate = MASTER_PLATES.find(p => p.id === plateId);
+      const record = userData[plateId];
+      const isCollected = !!record?.collected;
+
+      document.getElementById("modalKana").textContent = plate.kana;
+      document.getElementById("modalTitle").textContent = plate.name;
+      const typeLabel = plate.type === "local" ? "ご当地ナンバー" : "通常ナンバー";
+      document.getElementById("modalSub").textContent = `${plate.prefecture} / ${typeLabel} / レア度 ${"★".repeat(plate.rarity)}`;
+
+      const collectedArea = document.getElementById("modalCollectedArea");
+      const uncollectedArea = document.getElementById("modalUncollectedArea");
+
+      if (isCollected) {
+        collectedArea.style.display = "block";
+        uncollectedArea.style.display = "none";
+        document.getElementById("modalDate").textContent = record.firstFoundDate;
+        document.getElementById("modalCount").textContent = record.count;
+        document.getElementById("modalMemo").value = record.memo || "";
+      } else {
+        collectedArea.style.display = "none";
+        uncollectedArea.style.display = "block";
+      }
+
+      document.getElementById("modalOverlay").classList.add("open");
+    }
+
+    function closeModal() {
+      document.getElementById("modalOverlay").classList.remove("open");
+      activePlateId = null;
+    }
+
+    document.getElementById("closeModalBtn").onclick = closeModal;
+    document.getElementById("modalOverlay").onclick = (e) => {
+      if (e.target.id === "modalOverlay") closeModal();
+    };
+
+    document.getElementById("plusCountBtn").onclick = () => {
+      if (!activePlateId || !userData[activePlateId]) return;
+      userData[activePlateId].count += 1;
+      saveUserData();
+      document.getElementById("modalCount").textContent = userData[activePlateId].count;
+      renderPlates();
+    };
+
+    document.getElementById("modalMemo").oninput = (e) => {
+      if (!activePlateId || !userData[activePlateId]) return;
+      userData[activePlateId].memo = e.target.value;
+      saveUserData();
+    };
+
+    document.getElementById("uncollectBtn").onclick = () => {
+      if (!activePlateId) return;
+      delete userData[activePlateId];
+      saveUserData();
+      closeModal();
+      renderPlates();
+    };
+
+    document.getElementById("collectBtn").onclick = () => {
+      if (!activePlateId) return;
+      userData[activePlateId] = {
+        collected: true,
+        firstFoundDate: getTodayStr(),
+        count: 1,
+        memo: ""
+      };
+      saveUserData();
+      closeModal();
+      renderPlates();
+    };
+
+    // ==========================================
+    // 5. 検索・フィルター・バックアップ
+    // ==========================================
+    document.getElementById("searchInput").oninput = (e) => {
+      searchQuery = e.target.value;
+      renderPlates();
+    };
+
+    document.querySelectorAll(".status-btn").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".status-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentStatus = btn.dataset.status;
+        renderPlates();
+      };
+    });
+
+    document.getElementById("exportBtn").onclick = async () => {
+      const jsonStr = JSON.stringify(userData);
+      try {
+        await navigator.clipboard.writeText(jsonStr);
+        alert("収集データをクリップボードにコピーしました！");
+      } catch {
+        prompt("以下をコピーして保存してください:", jsonStr);
+      }
+    };
+
+    document.getElementById("importBtn").onclick = () => {
+      const input = prompt("バックアップしたJSONデータを貼り付けてください:");
+      if (!input) return;
+      try {
+        const parsed = JSON.parse(input);
+        if (typeof parsed === "object" && parsed !== null) {
+          userData = parsed;
+          saveUserData();
+          renderPlates();
+          alert("データを復元しました！");
+        }
+      } catch {
+        alert("JSONの形式が正しくありません。");
+      }
+    };
+
+    // 初期描画
+    renderTabs();
+    renderPlates();
+  </script>
+</body>
+</html>
